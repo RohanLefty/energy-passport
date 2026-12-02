@@ -1252,66 +1252,94 @@ function actParcel(m, el, done){
   const K = m.id + '.act.parcel', st = {T0:30, Td:20, elr:8, dl:3};
   S.missions = S.missions || {};
   const MIS = [
-    {k:'p1', t:'Build a thunderstorm: a cloud at least 6 km deep', xp:30, test:r => r.kind === 'storm'},
-    {k:'p2', t:'Make dry thermals: air rises over 1 km but no cloud forms', xp:30, test:r => !r.cloud && r.top > 1},
-    {k:'p3', t:'Make a stable day: air barely rises and the lapse rate is under 6 °C/km', xp:30, test:(r, s) => r.top < 0.3 && s.elr < SALR}
+    {k:'p1', t:'Build a thunderstorm: a cloud at least 6 km deep', h:'Try "Humid tropics" or "Toronto, July afternoon".', xp:30, test:r => r.kind === 'storm'},
+    {k:'p2', t:'Make dry thermals: air rises over 1 km but no cloud forms', h:'Try "Desert afternoon". Dry air means a low dew point.', xp:30, test:r => !r.cloud && r.top > 1},
+    {k:'p3', t:'Make a stable day: air barely rises and the surroundings cool by under 6 °C per km', h:'Try "Toronto, January", or drag the third slider down.', xp:30, test:(r, s) => r.top < 0.3 && s.elr < SALR}
   ];
   const slider = (id, l, min, max, step, v) => `<div class="slider-row"><label for="${id}">${l}: <span id="${id}-v"></span></label><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${v}" style="accent-color:var(--sky)"></div>`;
-  el.innerHTML = `<div class="act-head"><h2>Send up an air parcel</h2><p>The Sun heats the ground and a pocket of air rises. Compare how it cools (dry: about 9.8 °C per km, saturated: about 6) with the air around it. Pick a day, then change the sliders and complete the three missions.</p></div>
+  el.innerHTML = `<div class="act-head"><h2>Send up an air parcel</h2><p>On a sunny day the ground heats a bubble of air (a "parcel"). It rises and cools. If it stays <b>warmer than the air around it</b>, it keeps rising. If not, it sinks back. Pick a day, press <b>Release the parcel</b>, then change the sliders to complete the missions.</p></div>
   <div class="presets" role="group" aria-label="Preset days" style="margin:0 0 16px">${PARCEL_PRESETS.map((p,i) => `<button type="button" class="preset" data-pr="${i}">${p.l}</button>`).join('')}</div>
-  <div class="lab"><div><svg class="fig-svg" id="pc-svg" viewBox="0 0 360 290" role="img" aria-label="Chart of temperature against height for the surrounding air and the rising parcel"></svg>
-    <div class="legend"><span style="--c:var(--ink)">Surrounding air (environmental lapse rate)</span><span style="--c:var(--heat)">Rising parcel, dry</span><span style="--c:var(--sky)">Rising parcel, saturated</span></div></div>
-    <div>${slider('pc-t','Ground air temperature',-20,45,1,st.T0)}${slider('pc-d','Dew point',-30,45,1,st.Td)}${slider('pc-e','Air cools with height (environmental)',2,12,0.1,st.elr)}${slider('pc-h','Ground heating (parcel starts warmer by)',0,6,0.5,st.dl)}</div></div>
-  <div class="lab-out"><div class="nums"><div class="num"><span id="pc-stab" style="font-size:var(--s2)"></span><small>stability of the air</small></div><div class="num"><span id="pc-base">0</span><small>cloud base</small></div><div class="num"><span id="pc-top">0</span><small>how high the parcel rises</small></div></div><p id="pc-msg" style="font-weight:600"></p></div>
-  <div class="missions"><h3>Missions</h3><ul>${MIS.map(x => `<li data-k="${x.k}" class="${S.missions[x.k] ? 'done' : ''}"><span class="ck">${ICO.check}</span><span>${x.t}</span><small>${x.xp} XP</small></li>`).join('')}</ul></div>
-  <p class="fig-note" style="margin-top:12px">Cloud base uses the rule of thumb of about 125 m of height for every °C between the parcel's temperature and the dew point. The parcel rises while it is warmer than its surroundings. A simplified model, not a forecast.</p>
+  <div class="lab"><div><svg class="fig-svg" id="pc-svg" viewBox="0 0 520 320" role="img" aria-label="Left: a parcel of air rising from the ground and forming a cloud. Right: temperature against height for the parcel and the surrounding air"></svg>
+    <div class="legend"><span style="--c:var(--ink)">Surrounding air</span><span style="--c:var(--heat)">Parcel, not yet saturated (cools 9.8 °C per km)</span><span style="--c:var(--sky)">Parcel, saturated and in cloud (cools about 6 °C per km)</span></div>
+    <p id="pc-live" style="margin:10px 0 0;font-weight:600;min-height:3em"></p>
+    <button class="btn ghost" type="button" id="pc-go" style="margin-top:8px">Release the parcel</button></div>
+    <div>${slider('pc-t','Ground air temperature',-20,45,1,st.T0)}${slider('pc-h','Extra ground heating (parcel starts this much warmer)',0,6,0.5,st.dl)}${slider('pc-d','Dew point (higher means more moisture)',-30,45,1,st.Td)}${slider('pc-e','Surrounding air cools by',2,12,0.1,st.elr)}
+    <p class="fig-note" style="margin-top:4px">Under 6 °C per km the air is stable. Over 9.8 it is unstable. In between, it depends on whether the parcel is saturated.</p></div></div>
+  <div class="lab-out"><div class="nums"><div class="num"><span id="pc-stab" style="font-size:var(--s2)"></span><small>stability of the surrounding air</small></div><div class="num"><span id="pc-base">0</span><small>cloud base</small></div><div class="num"><span id="pc-top">0</span><small>where the parcel stops rising</small></div></div><p id="pc-msg" style="font-weight:600"></p></div>
+  <div class="missions"><h3>Missions</h3><ul>${MIS.map(x => `<li data-k="${x.k}" class="${S.missions[x.k] ? 'done' : ''}"><span class="ck">${ICO.check}</span><span>${x.t}<br><em style="font-weight:500;font-style:normal;color:var(--muted);font-size:.9em">${x.h}</em></span><small>${x.xp} XP</small></li>`).join('')}</ul></div>
+  <p class="fig-note" style="margin-top:12px">Cloud base uses the rule of thumb of about 125 m of height for every °C between the parcel's temperature and the dew point. A simplified model, not a forecast.</p>
   <div class="act-foot"><button class="btn sun" type="button" id="pc-quiz">Go to the quiz</button></div>`;
   const ids = {T0:'pc-t', Td:'pc-d', elr:'pc-e', dl:'pc-h'};
-  const X = t => 40 + (t + 70) / 120 * 310, Y = z => 270 - z * 21.7;
-  function draw(r){
-    const {T0, elr, dl} = st, zt = r.top, pts = [], envP = [], parP = [], wetP = [];
-    for (let z = 0; z <= 12.001; z += 0.1){ envP.push(`${X(T0 - elr*z).toFixed(1)},${Y(z).toFixed(1)}`); }
-    const steps = Math.max(1, Math.round(zt/0.1));
-    for (let k = 0; k <= steps; k++){
-      const z = Math.min(zt, k*0.1), Tp = z <= r.zc ? r.Tp0 - DALR*z : r.Tp0 - DALR*r.zc - SALR*(z - r.zc);
-      (z <= r.zc ? parP : wetP).push(`${X(Tp).toFixed(1)},${Y(z).toFixed(1)}`);
-    }
-    if (parP.length && wetP.length) wetP.unshift(parP[parP.length-1]);
-    const shade = [...envP.filter((_,i) => i*0.1 <= zt)].concat([]);
-    const both = parP.concat(wetP.slice(1));
-    const poly = `${both.join(' ')} ${envP.filter((_,i) => i*0.1 <= zt).reverse().join(' ')}`;
-    const cl = r.cloud ? `<rect x="278" y="${Y(Math.min(zt,12)).toFixed(1)}" width="64" height="${Math.max(6, (Math.min(zt,12) - r.zc) * 21.7).toFixed(1)}" rx="22" style="fill:var(--snow);stroke:var(--line);stroke-width:1.5" opacity=".5"/><text x="310" y="${(Y(r.zc) + 14).toFixed(1)}" text-anchor="middle" style="font:700 8.5px var(--body);fill:var(--ink)">cloud</text>` : '';
-    const yt = [0,2,4,6,8,10,12].map(z => `<path d="M36 ${Y(z)}H350" style="stroke:var(--line);stroke-width:.6"/><text class="svg-sm" x="32" y="${Y(z)+3}" text-anchor="end">${z}</text>`).join('');
-    const xt = [-60,-40,-20,0,20,40].map(t => `<text class="svg-sm" x="${X(t)}" y="284" text-anchor="middle">${t}°</text>`).join('');
-    $('#pc-svg', el).innerHTML = `<defs><clipPath id="pcc"><rect x="40" y="${Y(12)}" width="310" height="${270 - Y(12)}"/></clipPath></defs><rect width="360" height="290" style="fill:var(--surface-2)" rx="14"/>${yt}${xt}<text class="svg-sm" x="4" y="12">km</text>
-      <g clip-path="url(#pcc)"><polygon points="${poly}" style="fill:var(--heat)" opacity=".22"/><polyline points="${envP.join(' ')}" style="fill:none;stroke:var(--ink);stroke-width:2.2"/>${parP.length > 1 ? `<polyline points="${parP.join(' ')}" style="fill:none;stroke:var(--heat);stroke-width:3"/>` : ''}${wetP.length > 1 ? `<polyline points="${wetP.join(' ')}" style="fill:none;stroke:var(--sky);stroke-width:3"/>` : ''}</g>
-      ${cl}<circle cx="${X(r.Tp0)}" cy="${Y(0)}" r="4" style="fill:var(--heat)"/>`;
+  let anim = 0, cur = null;
+  const tp = (r, z) => z <= r.zc ? r.Tp0 - DALR*z : r.Tp0 - DALR*r.zc - SALR*(z - r.zc);
+  function draw(r, zNow){
+    const {T0, elr} = st, zt = r.top, ZM = Math.min(12, Math.max(3, Math.ceil(zt + 1)));
+    const Y = z => 285 - z/ZM*260;
+    const lo = Math.min(T0 - elr*ZM, tp(r, zt)) - 2, hi = r.Tp0 + 3;
+    const X = t => 185 + (t - lo)/(hi - lo)*325;
+    const stepT = (hi - lo) > 60 ? 20 : (hi - lo) > 30 ? 10 : 5;
+    const zs = []; const zStep = ZM > 6 ? 2 : 1; for (let z = 0; z <= ZM; z += zStep) zs.push(z);
+    const yt = zs.map(z => `<path d="M178 ${Y(z)}H512" style="stroke:var(--line);stroke-width:.6"/><text class="svg-sm" x="172" y="${Y(z)+3}" text-anchor="end">${z}</text>`).join('');
+    const xt = []; for (let t = Math.ceil(lo/stepT)*stepT; t <= hi; t += stepT) xt.push(`<text class="svg-sm" x="${X(t)}" y="304" text-anchor="middle">${t}°</text>`);
+    const env = [], par = [], wet = [], shade = [];
+    for (let z = 0; z <= ZM + 0.001; z += 0.1) env.push(`${X(T0 - elr*z).toFixed(1)},${Y(z).toFixed(1)}`);
+    const n = Math.max(1, Math.round(zt/0.1));
+    for (let k = 0; k <= n; k++){ const z = Math.min(zt, k*0.1), p = `${X(tp(r, z)).toFixed(1)},${Y(z).toFixed(1)}`; (z <= r.zc ? par : wet).push(p); }
+    if (par.length && wet.length) wet.unshift(par[par.length-1]);
+    const envUp = []; for (let k = 0; k <= n; k++){ const z = Math.min(zt, k*0.1); envUp.push(`${X(T0 - elr*z).toFixed(1)},${Y(z).toFixed(1)}`); }
+    const poly = `${par.concat(wet.slice(1)).join(' ')} ${envUp.reverse().join(' ')}`;
+    const z = Math.min(zNow, zt), tpz = tp(r, z), tez = T0 - elr*z;
+    const baseY = Y(r.zc), topY = Y(Math.min(zt, ZM));
+    const cloud = r.cloud ? `<g opacity=".5" style="fill:var(--snow);stroke:var(--line);stroke-width:1.2"><rect x="22" y="${topY.toFixed(1)}" width="86" height="${Math.max(10, baseY - topY).toFixed(1)}" rx="30"/></g><line x1="0" x2="512" y1="${baseY.toFixed(1)}" y2="${baseY.toFixed(1)}" style="stroke:var(--sky);stroke-width:1;stroke-dasharray:4 4"/><text x="114" y="${(baseY - 4).toFixed(1)}" style="font:700 9px var(--body);fill:var(--sky)">cloud base ${fmt(Math.round(r.zc*1000/50)*50)} m</text>` : '';
+    const col = z > r.zc && r.cloud ? 'var(--sky)' : 'var(--heat)';
+    $('#pc-svg', el).innerHTML = `<rect width="520" height="320" style="fill:var(--surface-2)" rx="14"/>
+      <rect x="10" y="25" width="118" height="260" rx="8" style="fill:var(--sky)" opacity=".12"/><rect x="10" y="285" width="118" height="14" rx="4" style="fill:var(--leaf)" opacity=".55"/>
+      <circle cx="30" cy="44" r="9" style="fill:var(--sun)"/><text x="44" y="48" style="font:600 8.5px var(--body);fill:var(--ink-2)">Sun heats ground</text>
+      <text class="svg-sm" x="4" y="14">height (km)</text>${yt}${xt}<text class="svg-sm" x="510" y="316" text-anchor="end">temperature (°C)</text>
+      ${cloud}
+      <polygon points="${poly}" style="fill:var(--heat)" opacity=".2"/><polyline points="${env.join(' ')}" style="fill:none;stroke:var(--ink);stroke-width:2.4"/>
+      ${par.length > 1 ? `<polyline points="${par.join(' ')}" style="fill:none;stroke:var(--heat);stroke-width:3.2"/>` : ''}${wet.length > 1 ? `<polyline points="${wet.join(' ')}" style="fill:none;stroke:var(--sky);stroke-width:3.2"/>` : ''}
+      <circle cx="69" cy="${Y(z).toFixed(1)}" r="13" style="fill:${col};stroke:var(--ink);stroke-width:1.5"/><text x="69" y="${(Y(z) + 3.5).toFixed(1)}" text-anchor="middle" style="font:800 9px var(--body);fill:#fff">${Math.round(tpz)}°</text>
+      <circle cx="${X(tpz).toFixed(1)}" cy="${Y(z).toFixed(1)}" r="5.5" style="fill:${col};stroke:var(--ink);stroke-width:1.5"/><circle cx="${X(tez).toFixed(1)}" cy="${Y(z).toFixed(1)}" r="4" style="fill:var(--ink)"/>`;
+    const d = tpz - tez, h = fmt(z, 1);
+    $('#pc-live', el).innerHTML = z >= zt - 1e-6
+      ? (r.capped ? `At 12 km the parcel (${fmt(tpz,1)} °C) is still warmer than the air around it (${fmt(tez,1)} °C), so it would keep rising well above the 12 km shown. That is a thunderstorm.` : zt < 0.05 ? `The parcel is no warmer than the air around it, so it does not rise at all.` : `At ${h} km the parcel (${fmt(tpz,1)} °C) has cooled to the same temperature as the air around it (${fmt(tez,1)} °C). It is no longer buoyant, so it stops rising here.`)
+      : `At ${h} km: parcel ${fmt(tpz,1)} °C, surrounding air ${fmt(tez,1)} °C. The parcel is ${fmt(d,1)} °C warmer, so it keeps rising.`;
   }
-  function update(){
+  function play(){
+    cancelAnimationFrame(anim);
+    const r = cur, dur = Math.max(1200, Math.min(4200, r.top*420)), t0 = performance.now();
+    if (RM) { draw(r, r.top); return; }
+    const step = t => { const k = Math.min(1, (t - t0)/dur); draw(r, r.top*k); if (k < 1) anim = requestAnimationFrame(step); };
+    anim = requestAnimationFrame(step);
+  }
+  function update(animate){
     Object.entries(ids).forEach(([k,id]) => { st[k] = +$('#'+id, el).value; });
     if (st.Td > st.T0 + st.dl) { st.Td = st.T0 + st.dl; $('#pc-d', el).value = st.Td; }
-    const r = parcel(st.T0, st.Td, st.elr, st.dl);
-    $('#pc-t-v', el).textContent = `${st.T0} °C`; $('#pc-d-v', el).textContent = `${st.Td} °C`; $('#pc-e-v', el).textContent = `${fmt(st.elr,1)} °C per km`; $('#pc-h-v', el).textContent = `${fmt(st.dl,1)} °C`;
+    const r = cur = parcel(st.T0, st.Td, st.elr, st.dl);
+    $('#pc-t-v', el).textContent = `${st.T0} °C`; $('#pc-d-v', el).textContent = `${st.Td} °C`; $('#pc-h-v', el).textContent = `${fmt(st.dl,1)} °C`;
+    $('#pc-e-v', el).textContent = `${fmt(st.elr,1)} °C per km (${st.elr > DALR ? 'unstable' : st.elr < SALR ? 'stable' : 'in between'})`;
     $('#pc-stab', el).textContent = r.stab;
     $('#pc-base', el).textContent = r.cloud ? `${fmt(Math.round(r.zc*1000/50)*50)} m` : 'No cloud';
     $('#pc-top', el).textContent = r.capped ? '12 km or more' : `${fmt(r.top, 1)} km`;
     const txt = {
-      storm:`<b>Thunderstorm.</b> Once the parcel is saturated it cools at only about ${SALR} °C per km because condensing vapour releases latent heat, so it stays warmer than its surroundings and keeps climbing. This is how towering cumulonimbus clouds grow.`,
+      storm:`<b>Thunderstorm.</b> Once the parcel is saturated it cools at only about ${SALR} °C per km, because condensing vapour releases latent heat. So it stays warmer than its surroundings and keeps climbing. This is how towering cumulonimbus clouds grow.`,
       tower:`<b>Towering cumulus.</b> The parcel is saturated for a few kilometres before it runs out of buoyancy.`,
       cu:`<b>Fair-weather cumulus.</b> The parcel reaches its condensation level, then soon stops rising.`,
-      dry:`<b>Dry thermals.</b> The parcel rises, but it cools to the dew point only above the level where it stops, so no cloud forms. Think of desert dust devils and shimmering heat.`,
-      still:`<b>Stable air.</b> The parcel is quickly cooler than its surroundings and sinks back. Nothing much happens, and pollution stays near the ground.`
+      dry:`<b>Dry thermals.</b> The parcel rises, but it stops before it cools to the dew point, so no cloud forms. Think of desert heat shimmer.`,
+      still:`<b>Stable air.</b> The parcel is quickly no warmer than its surroundings, so it sinks back. Nothing much happens, and pollution stays near the ground.`
     }[r.kind];
     $('#pc-msg', el).innerHTML = txt;
-    draw(r);
+    if (animate) play(); else { cancelAnimationFrame(anim); draw(r, r.top); }
     let changed = false;
     MIS.forEach(x => { if (!S.missions[x.k] && x.test(r, st)) { S.missions[x.k] = true; changed = true; const li = $(`.missions li[data-k="${x.k}"]`, el); li.classList.add('done'); burstAt(li, 16); toast(`Mission complete: ${x.t}.`); } });
     if (changed) { save(); award(K, MIS.filter(x => S.missions[x.k]).reduce((s,x) => s + x.xp, 0)); }
   }
-  $$('input[type=range]', el).forEach(i => i.addEventListener('input', update));
-  $$('[data-pr]', el).forEach(b => b.addEventListener('click', () => { const p = PARCEL_PRESETS[+b.dataset.pr]; Object.entries(ids).forEach(([k,id]) => { $('#'+id, el).value = p[k]; }); update(); }));
+  $$('input[type=range]', el).forEach(i => i.addEventListener('input', () => update(false)));
+  $$('[data-pr]', el).forEach(b => b.addEventListener('click', () => { const p = PARCEL_PRESETS[+b.dataset.pr]; Object.entries(ids).forEach(([k,id]) => { $('#'+id, el).value = p[k]; }); update(true); }));
+  $('#pc-go', el).addEventListener('click', play);
   $('#pc-quiz', el).addEventListener('click', done);
-  update();
+  update(true);
 }
 
 /* ================= world map ================= */
