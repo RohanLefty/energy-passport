@@ -1034,6 +1034,32 @@ function srcOptions(R){
 const tableHTML = (head, rows) => `<div class="fig"><table class="tbl"><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map((c,i) => i ? `<td>${c}</td>` : `<th scope="row">${c}</th>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 
 /* ================= the three stops ================= */
+const GREENHOUSE = (() => {
+  const mk = (id, c) => `<marker id="${id}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:${c}"/></marker>`;
+  const ln = (x1, y1, x2, y2, c, m, extra='') => `<path d="M${x1} ${y1}L${x2} ${y2}" style="stroke:${c};stroke-width:4;fill:none" stroke-linecap="round" marker-end="url(#${m})" ${extra}/>`;
+  const t = (x, y, txt, o={}) => `<text x="${x}" y="${y}" ${o.end ? 'text-anchor="end"' : ''} style="font:${o.w || 600} ${o.s || 11.5}px var(--body);fill:${o.c || 'var(--ink)'}">${txt}</text>`;
+  return `<figure class="fig"><svg class="fig-svg" viewBox="0 0 400 330" role="img" aria-label="Energy balance diagram. 342 watts per square metre of sunlight arrive. 103 are reflected and 239 are absorbed. The ground gives off infrared. Greenhouse gases absorb it and send some back down, and 239 escapes to space.">
+  <defs>${mk('gA','var(--sun)')}${mk('gB','var(--muted)')}${mk('gC','var(--heat)')}</defs>
+  <rect width="400" height="330" rx="14" style="fill:var(--surface-2)"/>
+  ${t(14, 22, 'Space', {c:'var(--muted)', w:700})}
+  <rect x="10" y="118" width="380" height="70" rx="14" style="fill:var(--sky)" opacity=".16"/>
+  ${t(72, 138, 'Greenhouse gases', {s:11, c:'var(--sky)', w:800})}${t(72, 152, 'CO₂, CH₄, water vapour', {s:10, c:'var(--sky)', w:600})}
+  <rect x="10" y="292" width="380" height="28" rx="8" style="fill:var(--leaf)" opacity=".6"/>
+  ${t(200, 311, 'Earth’s surface', {w:700}).replace('<text', '<text text-anchor="middle"')}
+  <circle cx="52" cy="40" r="11" style="fill:var(--sun)"/>
+  ${ln(52, 56, 52, 284, 'var(--sun)', 'gA')}
+  ${t(64, 76, '342 in', {w:800, s:13})}
+  ${ln(60, 118, 160, 32, 'var(--muted)', 'gB')}
+  ${t(124, 30, '103 reflected', {w:700, c:'var(--muted)'}).replace('x="124"', 'x="168"').replace('y="30"', 'y="38"')}
+  ${t(64, 262, '239 absorbed', {w:800, s:12.5})}
+  ${ln(205, 284, 205, 196, 'var(--heat)', 'gC')}
+  ${t(215, 252, 'Earth gives off', {c:'var(--heat)', w:700})}${t(215, 266, 'infrared heat', {c:'var(--heat)', w:700})}
+  ${ln(262, 114, 262, 20, 'var(--heat)', 'gC')}
+  ${t(278, 44, '239 escapes', {w:800, s:12.5})}${t(278, 59, 'to space', {c:'var(--muted)', s:10.5})}
+  ${ln(350, 194, 350, 284, 'var(--heat)', 'gC', 'stroke-dasharray="1 9"')}
+  ${t(342, 214, 'Some is sent', {end:true, c:'var(--heat)', w:700})}${t(342, 228, 'back down', {end:true, c:'var(--heat)', w:700})}
+  </svg><figcaption class="fig-note">Energy in (239 absorbed) equals energy out (239 escaping), so the temperature stays steady. Greenhouse gases don’t change the balance. They make the surface warmer before it balances. Global yearly averages.</figcaption></figure>${stats([{b:'−18 °C', s:'Earth without greenhouse gases'}, {b:'+15 °C', s:'Earth with them'}])}`;
+})();
 const MODULES = [
 {
   id:'sun', n:1, title:`The Sun and Earth's energy`, concept:'Module 1: Energy', ink:'var(--sun-ink)', minutes:8,
@@ -1043,7 +1069,7 @@ const MODULES = [
     {t:'How much energy does Earth get?', body:`<p>Start with the Sun's surface temperature, <b>5,778 K</b>, and the Stefan–Boltzmann law, Q = σT⁴.</p><p>Spread that over a sphere reaching Earth's orbit (inverse square law) and you get <b>1,368 W/m²</b> facing the Sun.</p><p>Earth catches sunlight on a disc (πr²) but is a sphere (4πr²), and half of it is in night. So the average is one quarter: <b>342 W/m²</b>.</p>`, vis:steps3([['var(--sun)','63 MW/m² at the Sun','σT⁴ with T = 5,778 K'],['var(--sun)','3.8 × 10²⁶ W','63 MW/m² × the Sun\'s surface area'],['var(--sun-ink)','1,368 W/m² at Earth\'s orbit','3.8 × 10²⁶ ÷ 4πr², r = 149 million km'],['var(--sky)','342 W/m² on average','÷ 4: a disc spread over a sphere']])},
     {t:'Three ways heat moves', body:`<p>Heat transfers from hot to cold in three ways:</p><ul class="facts"><li><b>Conduction</b>: molecules in contact pass energy along. Q = λΔT/d (Fourier).</li><li><b>Convection</b>: heat carried by a moving fluid, like air or water. Q = hΔT (Newton).</li><li><b>Radiation</b>: energy with no contact at all, even through a vacuum. Q = σT⁴ (Stefan–Boltzmann).</li></ul><p>The Sun warms Earth by radiation. Your house loses heat through its walls by conduction. Warm air rising from a heater is convection.</p>`, vis:steps3([['var(--plum)','Conduction','a metal spoon in hot soup'],['var(--sky)','Convection','a hot air balloon rising'],['var(--heat)','Radiation','sunshine on your face']])},
     {t:'Where energy comes from on Earth', body:`<p>The course splits energy sources in two:</p><ul class="facts"><li><b>Primary</b> (natural, no human intervention): from the <b>Sun</b> above, from <b>Earth</b> below (geothermal heat; the core is hotter than 5,000 °C), and from the <b>Moon</b>'s pull (tides).</li><li><b>Secondary</b> (human intervention): nuclear, chemical (burning fuel), electrical and mechanical energy.</li></ul><p>Sunlight reaching Earth is roughly 9,000 times everything people use. Fossil fuels are ancient sunlight, stored.</p>`, vis:bars([{l:'Sunlight on Earth',v:173000,c:'var(--sun)',t:'173,000'},{l:'People use',v:19,c:'var(--heat)',t:'19'},{l:'Earth\'s heat',v:47,c:'var(--plum)',t:'47'},{l:'Tides',v:3.7,c:'var(--sky)',t:'3.7'}], 'TW', {title:'Power, in terawatts', max:173000, note:'Bars are to scale, so the small ones are barely visible. That is the point.'})},
-    {t:'Greenhouse gases and the energy balance', body:`<p>Sunlight is <b>shortwave</b> radiation. Earth gives off <b>longwave</b> infrared, because a cooler body radiates at longer wavelengths (Wien's law).</p><p>About <b>103 W/m²</b> of the 342 is reflected. The other <b>239</b> is absorbed, and 239 must leave, or Earth warms.</p><p>Greenhouse gases like CO₂ absorb some outgoing infrared and send it back down. That keeps Earth at about <b>+15 °C</b> instead of <b>−18 °C</b>. Burning fossil fuels has pushed CO₂ from 280 to about <b>425 ppm</b>, and Earth has warmed about <b>1.2 °C</b>.</p>`, vis:BUDGET}
+    {t:'Greenhouse gases and the energy balance', body:`<p>Sunlight is <b>shortwave</b> radiation. Earth gives off <b>longwave</b> infrared, because a cooler body radiates at longer wavelengths (Wien's law).</p><p>Of the <b>342 W/m²</b> arriving, about <b>103</b> bounces back and <b>239</b> is absorbed. To stay at a steady temperature Earth must send out the same <b>239</b>.</p><p>Greenhouse gases like CO₂ absorb some of the infrared leaving the surface and send part of it back down. That extra warming keeps Earth at about <b>+15 °C</b> instead of <b>−18 °C</b>. Burning fossil fuels has pushed CO₂ from 280 to about <b>425 ppm</b>, and Earth has warmed about <b>1.2 °C</b>.</p>`, vis:GREENHOUSE}
   ],
   quiz: R => [
     {q:`What is the peak sun angle in Toronto (43.7° N) on June 21?`, o:[`About 70°`,`About 23°`,`About 47°`,`90°, straight overhead`], w:`On June 21 the Sun is overhead at 23.5° N. 90° − (43.7° − 23.5°) = 69.8°. In December the same method gives only about 23°.`},
